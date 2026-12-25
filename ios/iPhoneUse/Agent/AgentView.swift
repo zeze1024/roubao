@@ -823,7 +823,7 @@ private struct ConnectionStatus: View {
                 Text(message).foregroundStyle(.secondary)
             case .ready:
                 Image(systemName: "circle.fill").foregroundStyle(.green)
-                Text("已连接此 iPhone")
+                Text("已连接此设备")
             case .failed(let message):
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 Text(message).foregroundStyle(.secondary)
