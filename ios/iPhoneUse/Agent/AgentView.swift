@@ -316,111 +316,19 @@ struct AgentView: View {
         composerEnabled && (voice.state == .recording || voice.state == .idle && !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
-    private var composerPlaceholder: String {
-        if agent.question != nil { return "输入你的答复" }
-        return (openRun != nil || agent.conversationID != nil) ? "继续追问，或告诉肉包如何修改" : "告诉肉包要完成的任务"
-    }
-
-    private var composerTextField: some View {
-        TextField(composerPlaceholder, text: $prompt, axis: .vertical)
-            .lineLimit(1...6)
-            .focused($composerFocused)
-            .frame(minHeight: 34)
-            .padding(.leading, 6)
-    }
-
-    private var composerVoiceStatus: some View {
-        HStack(spacing: 5) {
-            if voice.state == .transcribing || voice.state == .starting { ProgressView().controlSize(.mini) }
-            Text(voice.state == .recording ? "正在识别，点麦克风结束后可修改" : "正在整理识别结果…")
-                .font(.caption).foregroundStyle(.secondary)
-        }
-    }
-
-    private var composerSendLabel: String {
-        if voice.state == .recording { return "结束录音并编辑" }
-        return agent.question == nil ? "发送" : "发送答复"
-    }
-
-    private var composerSendButton: some View {
-        Button(action: send) {
-            Image(systemName: voice.state == .recording ? "checkmark" : "arrow.up")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(Color(.systemBackground))
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(canSend ? Color.primary : Color.secondary.opacity(0.4)))
-        }
-        .disabled(!canSend)
-        .accessibilityLabel(composerSendLabel)
-    }
-
-    private var composerMicEnabled: Bool {
-        asr.available || (asr.provider == "openrouter" && llm.voiceAvailable)
-    }
-
-    private var composerMicButton: AnyView {
-        AnyView(MicButton(voice: voice, enabled: composerMicEnabled) { finishVoice(send: $0) })
-    }
-
-    private var composerInputColumn: AnyView {
-        AnyView(
-            VStack(alignment: .leading, spacing: 3) {
-                AnyView(composerTextField)
-                if voice.state != .idle { AnyView(composerVoiceStatus) }
+    private var composer: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            TextField("告诉肉包要完成的任务", text: $prompt, axis: .vertical)
+                .lineLimit(1...6)
+                .focused($composerFocused)
+                .frame(minHeight: 34)
+            Button(action: send) {
+                Image(systemName: "arrow.up")
             }
-        )
-    }
-
-    private var composerBar: AnyView {
-        AnyView(
-            HStack(alignment: .bottom, spacing: 8) {
-                AnyView(composerInputColumn)
-                if composerEnabled { AnyView(composerMicButton) }
-                AnyView(composerSendButton)
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 10)
-            .padding(.leading, 8)
-            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .onTapGesture { composerFocused = true }
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        )
-    }
-
-    private var composerHaptics: AnyView {
-        AnyView(
-            composerBar
-                .sensoryFeedback(.start, trigger: voice.state) { _, new in new == .recording }
-                .sensoryFeedback(.stop, trigger: voice.state) { old, _ in old == .recording }
-                .sensoryFeedback(.error, trigger: voice.error) { _, new in new != nil }
-        )
-    }
-
-    private var composerWithVoiceSync: AnyView {
-        AnyView(
-            composerHaptics
-                .padding(.horizontal, 12)
-                .padding(.bottom, 8)
-                .onChange(of: voice.state) { old, new in
-                    if new == .starting || (old == .idle && new == .recording) { voiceDraft.begin(prompt) }
-                    if old == .recording && new == .idle { composerFocused = true }
-                }
-                .onChange(of: voice.transcript) { _, text in
-                    prompt = voiceDraft.update(text, current: prompt)
-                }
-        )
-    }
-
-    private var composer: AnyView {
-        AnyView(
-            composerWithVoiceSync
-                .onChange(of: agent.question) { _, question in
-                    if question != nil { openRun = nil; setMenu(false); composerFocused = false }
-                }
-                .onChange(of: agent.questionPresentationID) { _, _ in
-                    openRun = nil; setMenu(false); showSettings = false; showShortcutsGuide = false; showFiles = false; composerFocused = false
-                }
-        )
+            .disabled(!canSend)
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
     }
 
     // Sending continues the selected conversation; New Chat explicitly starts fresh.
@@ -875,7 +783,7 @@ private struct ConnectionStatus: View {
                 Text(message).foregroundStyle(.secondary)
             case .ready:
                 Image(systemName: "circle.fill").foregroundStyle(.green)
-                Text("已连接此设备")
+                Text("已连接此 iPhone")
             case .failed(let message):
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 Text(message).foregroundStyle(.secondary)
