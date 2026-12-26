@@ -708,7 +708,7 @@ final class DoubaoMemberSession: ObservableObject {
                 if line.isEmpty || line.hasPrefix(":") { continue }
                 let parts = line.split(separator: ":", maxSplits: 1)
                 let field = String(parts[0])
-                let value = parts.count > 1 ? String(parts[1]).drop(while: { $0 == " " }) : ""
+                let value: String = parts.count > 1 ? String(String(parts[1]).drop(while: { $0 == " " })) : ""
                 if field == "event" { event = value }
                 else if field == "data" { dataLines.append(String(value)) }
             }
