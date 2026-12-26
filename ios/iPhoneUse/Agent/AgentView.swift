@@ -358,11 +358,11 @@ struct AgentView: View {
         asr.available || (asr.provider == "openrouter" && llm.voiceAvailable)
     }
 
-    private var composerMicButton: some View {
-        MicButton(voice: voice, enabled: composerMicEnabled) { finishVoice(send: $0) }
+    private var composerMicButton: AnyView {
+        AnyView(MicButton(voice: voice, enabled: composerMicEnabled) { finishVoice(send: $0) })
     }
 
-    private var composerInputColumn: some View {
+    private var composerInputColumn: AnyView {
         AnyView(
             VStack(alignment: .leading, spacing: 3) {
                 AnyView(composerTextField)
@@ -371,7 +371,7 @@ struct AgentView: View {
         )
     }
 
-    private var composerBar: some View {
+    private var composerBar: AnyView {
         AnyView(
             HStack(alignment: .bottom, spacing: 8) {
                 AnyView(composerInputColumn)
@@ -387,7 +387,7 @@ struct AgentView: View {
         )
     }
 
-    private var composerHaptics: some View {
+    private var composerHaptics: AnyView {
         AnyView(
             composerBar
                 .sensoryFeedback(.start, trigger: voice.state) { _, new in new == .recording }
@@ -396,7 +396,7 @@ struct AgentView: View {
         )
     }
 
-    private var composerWithVoiceSync: some View {
+    private var composerWithVoiceSync: AnyView {
         AnyView(
             composerHaptics
                 .padding(.horizontal, 12)
@@ -411,7 +411,7 @@ struct AgentView: View {
         )
     }
 
-    private var composer: some View {
+    private var composer: AnyView {
         AnyView(
             composerWithVoiceSync
                 .onChange(of: agent.question) { _, question in
