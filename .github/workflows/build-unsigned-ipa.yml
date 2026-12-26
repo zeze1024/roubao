@@ -1,74 +1,12 @@
 name: Build unsigned iPad IPA (肉包 2.0)
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-
-jobs:
-  build:
-    runs-on: xcode-27
-    timeout-minutes: 60
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Select newest Xcode
-        run: |
-          XCODE_PATH=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
-          echo "Using ${XCODE_PATH:-default}"
-          if [ -n "$XCODE_PATH" ]; then
-            sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
-          fi
-          xcodebuild -version
-
-      - name: Ensure Rust + aarch64-apple-ios target
-        run: |
-          if ! command -v rustup >/dev/null 2>&1; then
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
-            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-            export PATH="$HOME/.cargo/bin:$PATH"
-          fi
-          rustup target add aarch64-apple-ios
-          rustc --version
-
-      - name: Install native build dependencies
-        run: brew install pkg-config libusb
-
-      - name: Restore upstream AgentView.swift (verified SwiftUI)
-        working-directory: ios
-        run: |
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/Turbo1123/roubao/main/ios/iPhoneUse/Agent/AgentView.swift -o iPhoneUse/Agent/AgentView.swift
-          sed -i '' 's/已连接此 iPhone/已连接此 iPad/g' iPhoneUse/Agent/AgentView.swift
-
-      - name: Build idevice Rust FFI library
-        working-directory: ios
-        run: scripts/build-idevice.sh
-
-      - name: Build unsigned app (iPad + iPhone)
-        working-directory: ios
-        run: |
-          mkdir -p .build
-          printf 'BUILTIN_VPN=NO\nROUBAO_BUNDLE_ID=com.zeze1024.roubao\n' > .build/CI.xcconfig
-          xcodebuild -project iPhoneUse.xcodeproj -scheme iPhoneUse \
-            -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath .build/UnsignedBuild \
-            -xcconfig .build/CI.xcconfig \
-            CODE_SIGNING_ALLOWED=NO \
-            OTHER_SWIFT_FLAGS="-Xfrontend -disable-typo-correction" build
-
-      - name: Package unsigned IPA
-        working-directory: ios
-        run: |
-          mkdir -p output
-          scripts/package-ipa.sh \
-            "$PWD/.build/UnsignedBuild/Build/Products/Release-iphoneos/iPhoneUse.app" \
-            "$PWD/output/Roubao-2.0-iPad-unsigned.ipa"
-          ls -lh output/Roubao-2.0-iPad-unsigned.ipa
-
-      - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Roubao-2.0-iPad-unsigned
-          path: ios/output/Roubao-2.0-iPad-unsigned.ipa
-          retention-days: 30
+on: {workflow_dispatch: null, push: {branches: [main]}}
+jobs: {build: {runs-on: macos-26-intel, timeout-minutes: 60, steps: [
+{name: Checkout, uses: actions/checkout@v4},
+{name: Select newest Xcode, run: 'XCODE_PATH=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1); echo "Using ${XCODE_PATH:-default}"; if [ -n "$XCODE_PATH" ]; then sudo xcode-select -s "$XCODE_PATH/Contents/Developer"; fi; xcodebuild -version'},
+{name: Ensure Rust + aarch64-apple-ios target, run: 'if ! command -v rustup >/dev/null 2>&1; then curl -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain stable; echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; export PATH="$HOME/.cargo/bin:$PATH"; fi; rustup target add aarch64-apple-ios; rustc --version'},
+{name: Install native build dependencies, run: brew install pkg-config libusb},
+{name: Build idevice Rust FFI library, working-directory: ios, run: scripts/build-idevice.sh},
+{name: Build unsigned app (iPad + iPhone), working-directory: ios, run: 'mkdir -p .build; printf "BUILTIN_VPN=NO\nROUBAO_BUNDLE_ID=com.zeze1024.roubao\n" > .build/CI.xcconfig; xcodebuild -project iPhoneUse.xcodeproj -scheme iPhoneUse -configuration Release -destination "generic/platform=iOS" -derivedDataPath .build/UnsignedBuild -xcconfig .build/CI.xcconfig CODE_SIGNING_ALLOWED=NO OTHER_SWIFT_FLAGS="-Xfrontend -disable-typo-correction" build'},
+{name: Package unsigned IPA, working-directory: ios, run: 'mkdir -p output; scripts/package-ipa.sh "$PWD/.build/UnsignedBuild/Build/Products/Release-iphoneos/iPhoneUse.app" "$PWD/output/Roubao-2.0-iPad-unsigned.ipa"; ls -lh output/Roubao-2.0-iPad-unsigned.ipa'},
+{name: Upload IPA artifact, uses: actions/upload-artifact@v4, with: {name: Roubao-2.0-iPad-unsigned, path: ios/output/Roubao-2.0-iPad-unsigned.ipa, retention-days: 30}}
+]}}
