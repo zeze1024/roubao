@@ -354,15 +354,25 @@ struct AgentView: View {
         .accessibilityLabel(composerSendLabel)
     }
 
-    private var composer: some View {
+    private var composerMicEnabled: Bool {
+        asr.available || (asr.provider == "openrouter" && llm.voiceAvailable)
+    }
+
+    private var composerMicButton: some View {
+        MicButton(voice: voice, enabled: composerMicEnabled) { finishVoice(send: $0) }
+    }
+
+    private var composerInputColumn: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            composerTextField
+            if voice.state != .idle { composerVoiceStatus }
+        }
+    }
+
+    private var composerBar: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            VStack(alignment: .leading, spacing: 3) {
-                composerTextField
-                if voice.state != .idle { composerVoiceStatus }
-            }
-            if composerEnabled {
-                MicButton(voice: voice, enabled: asr.available || (asr.provider == "openrouter" && llm.voiceAvailable)) { finishVoice(send: $0) }
-            }
+            composerInputColumn
+            if composerEnabled { composerMicButton }
             composerSendButton
         }
         .padding(.horizontal, 6)
@@ -371,24 +381,36 @@ struct AgentView: View {
         .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .onTapGesture { composerFocused = true }
         .glass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .sensoryFeedback(.start, trigger: voice.state) { _, new in new == .recording }
-        .sensoryFeedback(.stop, trigger: voice.state) { old, _ in old == .recording }
-        .sensoryFeedback(.error, trigger: voice.error) { _, new in new != nil }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 8)
-        .onChange(of: voice.state) { old, new in
-            if new == .starting || (old == .idle && new == .recording) { voiceDraft.begin(prompt) }
-            if old == .recording && new == .idle { composerFocused = true }
-        }
-        .onChange(of: voice.transcript) { _, text in
-            prompt = voiceDraft.update(text, current: prompt)
-        }
-        .onChange(of: agent.question) { _, question in
-            if question != nil { openRun = nil; setMenu(false); composerFocused = false }
-        }
-        .onChange(of: agent.questionPresentationID) { _, _ in
-            openRun = nil; setMenu(false); showSettings = false; showShortcutsGuide = false; showFiles = false; composerFocused = false
-        }
+    }
+
+    private var composerHaptics: some View {
+        composerBar
+            .sensoryFeedback(.start, trigger: voice.state) { _, new in new == .recording }
+            .sensoryFeedback(.stop, trigger: voice.state) { old, _ in old == .recording }
+            .sensoryFeedback(.error, trigger: voice.error) { _, new in new != nil }
+    }
+
+    private var composerWithVoiceSync: some View {
+        composerHaptics
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
+            .onChange(of: voice.state) { old, new in
+                if new == .starting || (old == .idle && new == .recording) { voiceDraft.begin(prompt) }
+                if old == .recording && new == .idle { composerFocused = true }
+            }
+            .onChange(of: voice.transcript) { _, text in
+                prompt = voiceDraft.update(text, current: prompt)
+            }
+    }
+
+    private var composer: some View {
+        composerWithVoiceSync
+            .onChange(of: agent.question) { _, question in
+                if question != nil { openRun = nil; setMenu(false); composerFocused = false }
+            }
+            .onChange(of: agent.questionPresentationID) { _, _ in
+                openRun = nil; setMenu(false); showSettings = false; showShortcutsGuide = false; showFiles = false; composerFocused = false
+            }
     }
 
     // Sending continues the selected conversation; New Chat explicitly starts fresh.
